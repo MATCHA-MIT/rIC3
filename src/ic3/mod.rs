@@ -213,7 +213,6 @@ impl IC3 {
                 self.add_obligation(po);
             }
         }
-        self.dump_inv();
         Some(true)
     }
 
@@ -350,16 +349,11 @@ impl IC3 {
         if let Some(ref path) = self.options.inv_dump {
             info!("Dumping invariants to {}", path.display());
 
-            let mut invariants = vec![];
-            let inv_frame = self.frame.iter().position(|f| f.is_empty()).unwrap();
-            for i in inv_frame..self.frame.len() {
-                for cube in self.frame[i].iter() {
-                    invariants.push(cube.cube().clone());
-                }
+            for (i, frame) in self.frame.iter().enumerate() {
+                info!("Frame {}: {} lemmas", i, frame.len());
             }
-
-            for inv in invariants {
-                info!("{} ({:?})", inv, HumLitVec::from(&inv));
+            for inv in self.frame.invariant() {
+                info!("{} ({:?})", inv, HumLitVec::from(inv.cube()));
             }
         }
     }
@@ -368,17 +362,17 @@ impl IC3 {
         if let Some(ref path) = self.options.cex_dump {
             info!("Dumping counterexample to {}", path.display());
 
-            info!("State at F[0]: {}", po.lemma);
-            info!("Input at F[0]: {}", po.input[0]);
+            info!("State at F[0]: {}", HumLitVec::from(&po.lemma));
+            info!("Input at F[0]: {}", HumLitVec::from(&po.input[0]));
             let mut i = 0;
             loop {
                 if let Some(n) = po.next.clone() {
                     i += 1;
-                    info!("State at F[{}]: {}", i, n.lemma);
-                    info!("Input at F[{}]: {}", i, n.input[0]);
+                    info!("State at F[{}]: {}", i, HumLitVec::from(&n.lemma));
+                    info!("Input at F[{}]: {}", i, HumLitVec::from(&n.input[0]));
                     po = n;
                 } else {
-                    info!("Input at F[{}]: {}", i + 1, po.input[1]);
+                    info!("Input at F[{}]: {}", i + 1, HumLitVec::from(&po.input[1]));
                     break;
                 }
             }
@@ -462,6 +456,7 @@ impl Engine for IC3 {
                     None => {
                         self.statistic.overall_block_time += start.elapsed();
                         self.verify();
+                        self.dump_inv();
                         return Some(true);
                     }
                     _ => (),
@@ -489,6 +484,7 @@ impl Engine for IC3 {
             self.statistic.overall_propagate_time += start.elapsed();
             if propagate {
                 self.verify();
+                self.dump_inv();
                 return Some(true);
             }
         }

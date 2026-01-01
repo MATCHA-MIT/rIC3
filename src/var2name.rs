@@ -6,7 +6,7 @@ use std::fs::File;
 use std::io::BufRead;
 use std::sync::RwLock;
 use regex::Regex;
-use logic_form::{Var, Lit, LitVec};
+use logic_form::{Var, Lit, LitVec, Lemma};
 
 #[derive(Clone)]
 pub enum VarType {
@@ -243,6 +243,11 @@ pub struct HumLitVec(pub LitVec);
 impl From<&LitVec> for HumLitVec {
     fn from(lits: &LitVec) -> Self {
         HumLitVec(lits.clone())
+    }
+}
+impl From<&Lemma> for HumLitVec {
+    fn from(lemma: &Lemma) -> Self {
+        HumLitVec(lemma.cube().clone())
     }
 }
 impl HumLitVec {
