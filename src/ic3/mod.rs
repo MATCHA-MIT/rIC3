@@ -17,6 +17,7 @@ use satif::Satif;
 use statistic::Statistic;
 use std::{iter::once, time::Instant};
 use std::collections::BTreeMap;
+use std::io::Write;
 
 mod activity;
 mod frame;
@@ -345,38 +346,44 @@ impl IC3 {
         true
     }
 
-    fn dump_inv(&self) {
+    fn dump_inv(&self) -> Result<(), std::io::Error> {
         if let Some(ref path) = self.options.inv_dump {
             info!("Dumping invariants to {}", path.display());
+            let file = std::fs::File::create(path)?;
+            let mut writer = std::io::BufWriter::new(file);
 
-            for (i, frame) in self.frame.iter().enumerate() {
-                info!("Frame {}: {} lemmas", i, frame.len());
-            }
             for inv in self.frame.invariant() {
-                info!("{} ({:?})", inv, HumLitVec::from(inv.cube()));
+                writeln!(writer, "{:?}", HumLitVec::from(inv.cube()))?;
             }
+
+            writer.flush()?;
         }
+        Ok(())
     }
 
-    fn dump_cex(&self, mut po: ProofObligation) {
+    fn dump_cex(&self, mut po: ProofObligation) -> Result<(), std::io::Error> {
         if let Some(ref path) = self.options.cex_dump {
             info!("Dumping counterexample to {}", path.display());
+            let file = std::fs::File::create(path)?;
+            let mut writer = std::io::BufWriter::new(file);
 
-            info!("State at F[0]: {}", HumLitVec::from(&po.lemma));
-            info!("Input at F[0]: {}", HumLitVec::from(&po.input[0]));
+            writeln!(writer, "State at F[0]: {}", HumLitVec::from(&po.lemma))?;
+            writeln!(writer, "Input at F[0]: {}", HumLitVec::from(&po.input[0]))?;
             let mut i = 0;
             loop {
                 if let Some(n) = po.next.clone() {
                     i += 1;
-                    info!("State at F[{}]: {}", i, HumLitVec::from(&n.lemma));
-                    info!("Input at F[{}]: {}", i, HumLitVec::from(&n.input[0]));
+                    writeln!(writer, "State at F[{}]: {}", i, HumLitVec::from(&n.lemma))?;
+                    writeln!(writer, "Input at F[{}]: {}", i, HumLitVec::from(&n.input[0]))?;
                     po = n;
                 } else {
-                    info!("Input at F[{}]: {}", i + 1, HumLitVec::from(&po.input[1]));
+                    writeln!(writer, "Input at F[{}]: {}", i + 1, HumLitVec::from(&po.input[1]))?;
                     break;
                 }
             }
+            writer.flush()?;
         }
+        Ok(())
     }
 }
 
