@@ -9,6 +9,7 @@ pub mod kind;
 pub mod options;
 pub mod portfolio;
 pub mod transys;
+pub mod var2name;
 
 use logic_form::LitVec;
 use options::Options;

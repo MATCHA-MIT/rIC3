@@ -3,6 +3,7 @@ use crate::{
     gipsat::{Solver, SolverStatistic},
     options::Options,
     transys::{Transys, TransysCtx, TransysIf, unroll::TransysUnroll},
+    var2name::{self, HumLitVec},
 };
 use activity::Activity;
 use frame::{Frame, Frames};
@@ -15,6 +16,7 @@ use rand::{SeedableRng, rngs::StdRng};
 use satif::Satif;
 use statistic::Statistic;
 use std::{iter::once, time::Instant};
+use std::collections::BTreeMap;
 
 mod activity;
 mod frame;
@@ -139,6 +141,7 @@ impl IC3 {
                         }
                         continue;
                     } else {
+                        self.dump_cex(po);
                         return Some(false);
                     }
                 } else if self.options.ic3.inn && po.frame > 0 {
@@ -146,6 +149,7 @@ impl IC3 {
                 } else {
                     self.add_obligation(po.clone());
                     assert!(po.frame == 0);
+                    self.dump_cex(po);
                     return Some(false);
                 }
             }
@@ -209,6 +213,7 @@ impl IC3 {
                 self.add_obligation(po);
             }
         }
+        self.dump_inv();
         Some(true)
     }
 
@@ -340,6 +345,45 @@ impl IC3 {
         }
         true
     }
+
+    fn dump_inv(&self) {
+        if let Some(ref path) = self.options.inv_dump {
+            info!("Dumping invariants to {}", path.display());
+
+            let mut invariants = vec![];
+            let inv_frame = self.frame.iter().position(|f| f.is_empty()).unwrap();
+            for i in inv_frame..self.frame.len() {
+                for cube in self.frame[i].iter() {
+                    invariants.push(cube.cube().clone());
+                }
+            }
+
+            for inv in invariants {
+                info!("{} ({:?})", inv, HumLitVec::from(&inv));
+            }
+        }
+    }
+
+    fn dump_cex(&self, mut po: ProofObligation) {
+        if let Some(ref path) = self.options.cex_dump {
+            info!("Dumping counterexample to {}", path.display());
+
+            info!("State at F[0]: {}", po.lemma);
+            info!("Input at F[0]: {}", po.input[0]);
+            let mut i = 0;
+            loop {
+                if let Some(n) = po.next.clone() {
+                    i += 1;
+                    info!("State at F[{}]: {}", i, n.lemma);
+                    info!("Input at F[{}]: {}", i, n.input[0]);
+                    po = n;
+                } else {
+                    info!("Input at F[{}]: {}", i + 1, po.input[1]);
+                    break;
+                }
+            }
+        }
+    }
 }
 
 impl IC3 {
@@ -372,6 +416,13 @@ impl IC3 {
             ts.constraints.clone()
         };
         let rng = StdRng::seed_from_u64(options.rseed);
+        if let Some(ref map_file) = options.model_map {
+            var2name::init_var2name(
+                map_file.to_str().unwrap(),
+                options.model.to_str().unwrap(),
+                BTreeMap::from_iter(ts.rst.iter().map(|(k, v)| (k.0 as usize, v.0 as usize)))
+            )
+        }
         Self {
             options,
             origin_ts,

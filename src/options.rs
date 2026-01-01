@@ -58,6 +58,18 @@ pub struct Options {
     /// interrupt statistic
     #[arg(long, default_value_t = false)]
     pub interrupt_statistic: bool,
+
+    /// var2name mapping file
+    #[arg(long)]
+    pub model_map: Option<PathBuf>,
+
+    /// invariants dump path
+    #[arg(long)]
+    pub inv_dump: Option<PathBuf>,
+
+    /// CEX dump path
+    #[arg(long)]
+    pub cex_dump: Option<PathBuf>,
 }
 
 #[derive(Copy, Clone, ValueEnum, Debug)]
