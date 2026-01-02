@@ -1,4 +1,4 @@
-use log::trace;
+use log::{warn, trace};
 use once_cell::sync::OnceCell;
 use std::collections::BTreeMap as Map;
 use std::collections::BTreeSet as Set;
@@ -264,17 +264,26 @@ impl HumLitVec {
     #[inline]
     fn fmt_common(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.agg {
+            write!(f, "[")?;
+            let mut first = true;
             let mut var_kv = Map::<String, Set<(usize, bool)>>::new();
             for lit in self.cube.iter() {
                 let val = lit.polarity();
                 let var = lit.var();
-                let var_info = var2info(var).unwrap();
-                let entry = var_kv.entry(var_info.name.clone()).or_insert(Set::new());
-                assert!(entry.iter().find(|(idx, _)| *idx == var_info.index).is_none(), "Duplicate literal for variable {}[{}]", var_info.name, var_info.index);
-                entry.insert((var_info.index, val));
+                let var_info = var2info(var);
+                if let Some(var_info) = var_info {
+                    let entry = var_kv.entry(var_info.name.clone()).or_insert(Set::new());
+                    assert!(entry.iter().find(|(idx, _)| *idx == var_info.index).is_none(), "Duplicate literal for variable {}[{}]", var_info.name, var_info.index);
+                    entry.insert((var_info.index, val));
+                } else {
+                    warn!("Variable info not found for variable {}", var.0);
+                    if !first {
+                        write!(f, ", ")?;
+                    }
+                    first = false;
+                    write!(f, "<{}>={}", var.0, if val { "1" } else { "0" })?;
+                }
             }
-            write!(f, "[")?;
-            let mut first = true;
             for (name, kv) in var_kv.iter() {
                 if !first {
                     write!(f, ", ")?;
