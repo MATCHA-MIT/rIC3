@@ -89,18 +89,18 @@ impl Var2Name {
         let mut line = String::new();
         while reader.read_line(&mut line).unwrap() > 0 {
             let parts: Vec<&str> = line.trim().split_whitespace().collect();
-            if parts.len() >= 1 && parts[0] == "ninitff" {
-                continue;
+            if parts.len() == 4 {
+                vars.push(VarInfo {
+                    node_type: VarType::from_str(&parts[0].to_string()),
+                    id: parts[1].parse().unwrap(),
+                    index: parts[2].parse().unwrap(),
+                    name: parts[3].to_string(),
+                    is_vector: false,
+                    width: 1,
+                });
+            } else if !(parts.len() == 2 && parts[0] == "ninitff") {
+                panic!("Invalid line format: {}", line);
             }
-            assert!(parts.len() == 4, "Invalid line format: {}", line);
-            vars.push(VarInfo {
-                node_type: VarType::from_str(&parts[0].to_string()),
-                id: parts[1].parse().unwrap(),
-                index: parts[2].parse().unwrap(),
-                name: parts[3].to_string(),
-                is_vector: false,
-                width: 1,
-            });
             line.clear();
         }
         return vars;
@@ -276,6 +276,11 @@ impl HumLitVec {
             write!(f, "[")?;
             let mut first = true;
             for (name, kv) in var_kv.iter() {
+                if !first {
+                    write!(f, ", ")?;
+                }
+                first = false;
+
                 assert!(kv.len() > 0);
                 let idx_min = kv.iter().map(|(idx, _)| *idx).min().unwrap();
                 let idx_max = kv.iter().map(|(idx, _)| *idx).max().unwrap();
@@ -287,11 +292,6 @@ impl HumLitVec {
                     }
                     write!(f, "{}", if *val { "1" } else { "0" })?;
                     last = *idx;
-                }
-
-                if !first {
-                    write!(f, ", ")?;
-                    first = false;
                 }
             }
             write!(f, "]")
