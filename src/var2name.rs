@@ -1,6 +1,7 @@
 use log::trace;
 use once_cell::sync::OnceCell;
 use std::collections::BTreeMap as Map;
+use std::collections::BTreeSet as Set;
 use std::fmt::{Debug, Display};
 use std::fs::File;
 use std::io::BufRead;
@@ -238,23 +239,66 @@ impl Debug for HumLit {
     }
 }
 
-pub struct HumLitVec(pub LitVec);
+pub struct HumLitVec {
+    cube: LitVec,
+    agg: bool,
+}
 
 impl From<&LitVec> for HumLitVec {
     fn from(lits: &LitVec) -> Self {
-        HumLitVec(lits.clone())
+        Self {
+            cube: lits.clone(),
+            agg: true,
+        }
     }
 }
 impl From<&Lemma> for HumLitVec {
     fn from(lemma: &Lemma) -> Self {
-        HumLitVec(lemma.cube().clone())
+        HumLitVec {
+            cube: lemma.cube().clone(),
+            agg: true,
+        }
     }
 }
 impl HumLitVec {
     #[inline]
     fn fmt_common(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let lits: Vec<String> = self.0.iter().map(|l| format!("{}", HumLit(*l))).collect();
-        write!(f, "[{}]", lits.join(", "))
+        if self.agg {
+            let mut var_kv = Map::<String, Set<(usize, bool)>>::new();
+            for lit in self.cube.iter() {
+                let val = lit.polarity();
+                let var = lit.var();
+                let var_info = var2info(var).unwrap();
+                let entry = var_kv.entry(var_info.name.clone()).or_insert(Set::new());
+                assert!(entry.iter().find(|(idx, _)| *idx == var_info.index).is_none(), "Duplicate literal for variable {}[{}]", var_info.name, var_info.index);
+                entry.insert((var_info.index, val));
+            }
+            write!(f, "[")?;
+            let mut first = true;
+            for (name, kv) in var_kv.iter() {
+                assert!(kv.len() > 0);
+                let idx_min = kv.iter().map(|(idx, _)| *idx).min().unwrap();
+                let idx_max = kv.iter().map(|(idx, _)| *idx).max().unwrap();
+                write!(f, "{}[{}:{}]=", name, idx_max, idx_min)?;
+                let mut last = idx_max + 1;
+                for (idx, val) in kv.iter().rev() {
+                    for _ in (idx + 1)..last {
+                        write!(f, "x")?;
+                    }
+                    write!(f, "{}", if *val { "1" } else { "0" })?;
+                    last = *idx;
+                }
+
+                if !first {
+                    write!(f, ", ")?;
+                    first = false;
+                }
+            }
+            write!(f, "]")
+        } else {
+            let lits: Vec<String> = self.cube.iter().map(|l| format!("{}", HumLit(*l))).collect();
+            write!(f, "[{}]", lits.join(", "))
+        }
     }
 }
 impl Display for HumLitVec {

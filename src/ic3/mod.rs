@@ -142,7 +142,7 @@ impl IC3 {
                         }
                         continue;
                     } else {
-                        self.dump_cex(po);
+                        self.dump_cex(po).unwrap();
                         return Some(false);
                     }
                 } else if self.options.ic3.inn && po.frame > 0 {
@@ -150,7 +150,7 @@ impl IC3 {
                 } else {
                     self.add_obligation(po.clone());
                     assert!(po.frame == 0);
-                    self.dump_cex(po);
+                    self.dump_cex(po).unwrap();
                     return Some(false);
                 }
             }
@@ -463,7 +463,7 @@ impl Engine for IC3 {
                     None => {
                         self.statistic.overall_block_time += start.elapsed();
                         self.verify();
-                        self.dump_inv();
+                        self.dump_inv().unwrap();
                         return Some(true);
                     }
                     _ => (),
@@ -491,7 +491,7 @@ impl Engine for IC3 {
             self.statistic.overall_propagate_time += start.elapsed();
             if propagate {
                 self.verify();
-                self.dump_inv();
+                self.dump_inv().unwrap();
                 return Some(true);
             }
         }
