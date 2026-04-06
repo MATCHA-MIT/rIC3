@@ -13,7 +13,6 @@ use logic_form::{Var, Lit, LitVec, Lemma};
 pub enum VarType {
     Input,
     Latch,
-    Wire,
 }
 
 impl VarType {
@@ -22,7 +21,6 @@ impl VarType {
             "input" => VarType::Input,
             "latch" => VarType::Latch,
             "invlatch" => VarType::Latch, // treat invlatch as latch
-            "wire" => VarType::Wire,
             _ => panic!("Unknown variable type: {}", s),
         }
     }
@@ -89,7 +87,8 @@ impl Var2Name {
         let mut line = String::new();
         while reader.read_line(&mut line).unwrap() > 0 {
             let parts: Vec<&str> = line.trim().split_whitespace().collect();
-            if parts.len() == 4 {
+            if ["input", "latch", "invlatch"].contains(&parts[0]) {
+                assert!(parts.len() == 4, "Invalid line format: {}", line);
                 vars.push(VarInfo {
                     node_type: VarType::from_str(&parts[0].to_string()),
                     id: parts[1].parse().unwrap(),
@@ -98,8 +97,6 @@ impl Var2Name {
                     is_vector: false,
                     width: 1,
                 });
-            } else if !(parts.len() == 2 && parts[0] == "ninitff") {
-                panic!("Invalid line format: {}", line);
             }
             line.clear();
         }
@@ -107,12 +104,11 @@ impl Var2Name {
     }
 
     pub fn new(map_filename: &str, aig_filename: &str, refine_inv: Map<usize, usize>) -> Self {
-        let (input_count, latch_count) = Self::get_num_of_input_latch(aig_filename);
+        let (input_count, _latch_count) = Self::get_num_of_input_latch(aig_filename);
         let vars_vec = Self::collect_vars(map_filename);
         let calc_node_id = |var: &VarInfo| match var.node_type {
             VarType::Input => 1 + var.id,
             VarType::Latch => 1 + input_count + var.id,
-            VarType::Wire => 1 + input_count + latch_count + var.id,
         };
         // [TODO-SHD] Remove unnecessary patterns
         let avoid_patterns = vec![
@@ -276,12 +272,13 @@ impl HumLitVec {
                     assert!(entry.iter().find(|(idx, _)| *idx == var_info.index).is_none(), "Duplicate literal for variable {}[{}]", var_info.name, var_info.index);
                     entry.insert((var_info.index, val));
                 } else {
-                    warn!("Variable info not found for variable {}", var.0);
+                    let name = var2name(var);
+                    warn!("Variable info not found for variable {}", name);
                     if !first {
                         write!(f, ", ")?;
                     }
                     first = false;
-                    write!(f, "<{}>={}", var.0, if val { "1" } else { "0" })?;
+                    write!(f, "<{}>={}", name, if val { "1" } else { "0" })?;
                 }
             }
             for (name, kv) in var_kv.iter() {
